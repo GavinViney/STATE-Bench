@@ -756,8 +756,26 @@ def build_judge_client(env_prefix: str = "JUDGE") -> LLMClient | PooledLLMClient
     return build_llm_client()
 
 
-def build_user_sim_client() -> LLMClient | PooledLLMClient:
-    """Build the locked user-simulator client for canonical protocol runs."""
+def _build_ollama_eval_client():
+    """Build an Ollama-based eval client when STATE_BENCH_EVAL_PROVIDER=ollama."""
+    import importlib.util
+    import sys
+    repo_root = Path(__file__).resolve().parent.parent
+    client_path = repo_root / "clients" / "ollama_client.py"
+    spec = importlib.util.spec_from_file_location("_ollama_client", client_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_ollama_client"] = mod
+    spec.loader.exec_module(mod)
+    OllamaLLMClient = mod.OllamaLLMClient
+    model = os.environ.get("OLLAMA_EVAL_MODEL", os.environ.get("OLLAMA_MODEL", "gemma3"))
+    base_url = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434/v1")
+    return OllamaLLMClient(model=model, base_url=base_url)
+
+
+def build_user_sim_client() -> "LLMClient | PooledLLMClient":
+    """Build the user-simulator client. Supports Ollama via STATE_BENCH_EVAL_PROVIDER=ollama."""
+    if os.environ.get("STATE_BENCH_EVAL_PROVIDER", "").lower() == "ollama":
+        return _build_ollama_eval_client()
     return build_llm_client(
         endpoint_var="STATE_BENCH_EVAL_ENDPOINT",
         deployments_var="STATE_BENCH_EVAL_DEPLOYMENTS",
@@ -765,8 +783,10 @@ def build_user_sim_client() -> LLMClient | PooledLLMClient:
     )
 
 
-def build_locked_judge_client() -> LLMClient | PooledLLMClient:
-    """Build the locked judge client for canonical protocol scoring."""
+def build_locked_judge_client() -> "LLMClient | PooledLLMClient":
+    """Build the judge client. Supports Ollama via STATE_BENCH_EVAL_PROVIDER=ollama."""
+    if os.environ.get("STATE_BENCH_EVAL_PROVIDER", "").lower() == "ollama":
+        return _build_ollama_eval_client()
     return build_llm_client(
         endpoint_var="STATE_BENCH_EVAL_ENDPOINT",
         deployments_var="STATE_BENCH_EVAL_DEPLOYMENTS",

@@ -197,7 +197,7 @@ def load_run(run_dir: Path) -> tuple[dict[str, dict], dict[str, object]]:
 
     files = sorted(run_dir.glob("*.json"))
     for f in files:
-        traj = json.loads(f.read_text())
+        traj = json.loads(f.read_text(encoding="utf-8"))
         tid = traj["task_id"]
 
         task_completion = traj.get("task_completion_pass")

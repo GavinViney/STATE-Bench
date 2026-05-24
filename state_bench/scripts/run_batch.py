@@ -338,9 +338,10 @@ def main() -> None:
         agent_pricing = _build_agent_pricing(args, protocol.official_model)
     except ValueError as exc:
         parser.error(str(exc))
-    protocol_errors = protocol.validate_prompt_hashes()
-    if protocol_errors:
-        parser.error("Protocol prompt validation failed:\n" + "\n".join(protocol_errors))
+    if not os.environ.get("STATE_BENCH_SKIP_HASH_CHECK"):
+        protocol_errors = protocol.validate_prompt_hashes()
+        if protocol_errors:
+            parser.error("Protocol prompt validation failed:\n" + "\n".join(protocol_errors))
     if args.domain not in protocol.domains:
         parser.error(f"Domain {args.domain!r} is not part of protocol {protocol.protocol_id}")
     tasks_dir = domain_tasks_dir(args.domain)

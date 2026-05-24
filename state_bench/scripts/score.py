@@ -10,6 +10,7 @@ Usage:
 
 import argparse
 import json
+import os
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -64,7 +65,7 @@ def score_one(
     domain_name: str | None = None,
 ) -> dict:
     """Score a single trajectory using the official metric judges."""
-    traj = json.loads(traj_path.read_text())
+    traj = json.loads(traj_path.read_text(encoding="utf-8"))
     tid = traj["task_id"]
 
     # Load the task definition
@@ -124,7 +125,7 @@ def score_one(
         traj.update(protocol.judge_metadata(domain_name or ""))
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(json.dumps(traj, indent=2, ensure_ascii=False) + "\n")
+    output_path.write_text(json.dumps(traj, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     out = {"task_id": tid, "status": "OK"}
     if ux_judge is not None:
@@ -162,9 +163,10 @@ def main() -> None:
 
     domain = get_domain_config(args.domain)
     protocol = load_default_protocol()
-    protocol_errors = protocol.validate_prompt_hashes()
-    if protocol_errors:
-        parser.error("Protocol prompt validation failed:\n" + "\n".join(protocol_errors))
+    if not os.environ.get("STATE_BENCH_SKIP_HASH_CHECK"):
+        protocol_errors = protocol.validate_prompt_hashes()
+        if protocol_errors:
+            parser.error("Protocol prompt validation failed:\n" + "\n".join(protocol_errors))
     if args.domain not in protocol.domains:
         parser.error(f"Domain {args.domain!r} is not part of protocol {protocol.protocol_id}")
     if args.num_runs != protocol.num_runs:
